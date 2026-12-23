@@ -1,17 +1,13 @@
-import { use } from "react";
-import { PostCard } from "./post-card";
-import { getRecentPosts } from "@/service/blog/get-recent-posts";
+import { PostCards } from "./post-card";
+import { ErrorPosts } from "./error-posts";
 
-export function PostList() {
-  const blogPosts = use(getRecentPosts(3));
-
-  return blogPosts.map((post, index) => (
-    <PostCard
-      title={post.title!}
-      feature_image={post.feature_image!}
-      published_at={post.published_at!}
-      slug={post.slug}
-      key={index}
-    />
-  ));
+export async function PostList() {
+  const response = await fetch("https://medium.com/feed/@fellipe.silvestre", {
+    next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error("Medium feed unavailable");
+  return (
+    <PostCards xml={await response.text()} errorFallback={<ErrorPosts />} />
+  );
 }
