@@ -26,19 +26,19 @@ There is no test suite configured in this project.
 - `components/` — Reusable components shared across the app
   - `components/ui/` — Atomic UI primitives (shadcn/ui, new-york style)
   - `components/global/` — Layout wrappers used across multiple sections (`SectionWrapper`, `SectionTitle`)
-- `lib/` — Utilities: `api.ts` (Ghost CMS client), `utils.ts` (`cn()` helper)
+- `lib/` – Utilities such as `utils.ts` (`cn()` helper)
 - `env/` — Zod-validated environment variables (`env/index.ts`). Import as `import { env } from "@/env"`.
 - `public/` — Static assets
 
 ### Path aliases
 
-`@/` maps to the project root. So `@/components/ui/button` resolves to `components/ui/button.tsx`, `@/lib/api` to `lib/api.ts`, etc.
+`@/` maps to the project root. For example, `@/lib/utils` resolves to `lib/utils.ts`.`
 
 ### Async data fetching
 
-All async data fetching uses `React.use()` paired with the `AsyncBoundary` wrapper (`components/shared/async-boundary.tsx`), which combines `<Suspense>` (loading) and `<ErrorBoundary>` (errors) into a single boundary.
+Async data may use `React.use()` with the `AsyncBoundary` wrapper (`components/shared/async-boundary.tsx`), which combines `Suspense` and `ErrorBoundary`. Async server components can also be rendered beneath it.
 
-**The rule:** `use()` must be called inside a component that is rendered *as a child* of `<AsyncBoundary>`, never above it. Both `Suspense` and `ErrorBoundary` only catch signals thrown by their descendants. Calling `use()` in the same component that renders `<AsyncBoundary>` means the suspension/error propagates past the boundary and crashes the page.
+**The rule:** `use()` must be called inside a component that is rendered _as a child_ of `<AsyncBoundary>`, never above it. Both `Suspense` and `ErrorBoundary` only catch signals thrown by their descendants. Calling `use()` in the same component that renders `<AsyncBoundary>` means the suspension/error propagates past the boundary and crashes the page.
 
 The correct pattern:
 
@@ -50,10 +50,7 @@ The correct pattern:
 // Parent — creates the promise, does NOT call use()
 export default function Page() {
   return (
-    <AsyncBoundary
-      loadingFallback={<Loading />}
-      errorFallback={<Error />}
-    >
+    <AsyncBoundary loadingFallback={<Loading />} errorFallback={<Error />}>
       <Child dataPromise={fetchData()} />
     </AsyncBoundary>
   );
@@ -66,11 +63,11 @@ function Child({ dataPromise }) {
 }
 ```
 
-Examples in the codebase: `BlogPostList` in `app/blog/components/blog-posts.tsx`, `BlogPost` in `app/blog/components/blog-post.tsx`, and `PostList` in `app/components/recent-posts/components/post-list.tsx`.
+The recent-posts section renders an async `PostList` inside `AsyncBoundary`.
 
 ### Blog / CMS integration
 
-Blog posts are fetched server-side from a **Ghost CMS** instance at `https://blog.silvestre.sh` using `@tryghost/content-api`. The client is initialized in `lib/api.ts`.
+The homepage fetches the Medium RSS feed server-side with hourly revalidation. `PostCards` parses it in the browser and links the three newest posts directly to Medium. The blog and legacy post routes redirect to the Medium profile.
 
 ### Styling
 
@@ -83,8 +80,6 @@ Blog posts are fetched server-side from a **Ghost CMS** instance at `https://blo
 
 Defined in `.env` and validated at startup by `env/index.ts`:
 
-| Variable | Purpose |
-|---|---|
-| `BLOG_URL` | Ghost CMS base URL |
-| `BLOG_API_KEY` | Ghost admin API key (unused at runtime currently) |
-| `BLOG_CONTENT_API_KEY` | Ghost Content API key (used by `lib/api.ts`) |
+| Variable               | Purpose                                                 |
+| ---------------------- | ------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL` | Canonical site URL (defaults to `https://silvestre.sh`) |

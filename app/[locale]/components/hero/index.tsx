@@ -29,6 +29,8 @@ export async function Hero() {
                 duration={3000}
                 className="text-inherit p-0 m-0"
                 words={[
+                  "Full-stack",
+                  "Backend",
                   "Frontend",
                   "Javascript",
                   "Typescript",

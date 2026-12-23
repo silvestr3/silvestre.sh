@@ -1,53 +1,92 @@
 "use client";
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardFooter,
-} from "@/components/ui/card";
+import { useEffect, useState } from "react";
+import { useLocale } from "next-intl";
+import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { formatDate } from "@/util/date-utils";
 import { Calendar } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { LoadingPosts } from "./loading-posts";
+import type { ReactNode } from "react";
 
-interface PostCardProps {
-  title: string;
-  feature_image: string;
-  published_at: string;
-  slug: string;
+type Post = { title: string; href: string; image: string | null; date: string };
+function httpsUrl(value: string | null): string | null {
+  try {
+    const url = new URL(value ?? "");
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
-export function PostCard(post: PostCardProps) {
-  const navigate = useRouter();
-
-  function handleOpenPost() {
-    navigate.push(`/blog/${post.slug}`);
+function parseFeed(xml: string): Post[] {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("Invalid Medium feed");
+  const posts: Post[] = [];
+  for (const item of Array.from(doc.querySelectorAll("item"))) {
+    const title = item.querySelector("title")?.textContent?.trim() ?? "";
+    const href = httpsUrl(
+      item.querySelector("link")?.textContent?.trim() ?? null,
+    );
+    const date = item.querySelector("pubDate")?.textContent?.trim() ?? "";
+    const content =
+      item.getElementsByTagNameNS(
+        "http://purl.org/rss/1.0/modules/content/",
+        "encoded",
+      )[0]?.textContent ?? "";
+    const image = httpsUrl(
+      new DOMParser()
+        .parseFromString(content, "text/html")
+        .querySelector("img")
+        ?.getAttribute("src") ?? null,
+    );
+    if (title && href) posts.push({ title, href, date, image });
   }
+  return posts
+    .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+    .slice(0, 3);
+}
 
-  return (
-    <Card
-      onClick={handleOpenPost}
-      className="min-h-90 max-h-90 shrink group relative w-90 max-w-sm pt-0 cursor-pointer hover:shadow-xl hover:-translate-y-2 hover:border-primary/50 transition-all duration-200"
-    >
-      <div className="absolute inset-0 z-30 aspect-video " />
-      <img
-        src={post.feature_image}
-        alt={post.title}
-        className="relative rounded-t-lg z-20 aspect-video w-full object-cover brightness-80 group-hover:brightness-100 transition-all duration-200"
-      />
-      <CardHeader>
-        <CardTitle>{post.title}</CardTitle>
-      </CardHeader>
-
-      <CardFooter className="mt-auto">
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <Calendar className="text-muted-foreground" size={16} />
-          <span className="text-sm">
-            {formatDate(new Date(post.published_at))}
-          </span>
-        </span>
-      </CardFooter>
-    </Card>
-  );
+export function PostCards({
+  xml,
+  errorFallback,
+}: {
+  xml: string;
+  errorFallback: ReactNode;
+}) {
+  const locale = useLocale();
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    try {
+      setPosts(parseFeed(xml));
+    } catch {
+      setFailed(true);
+    }
+  }, [xml]);
+  if (failed || (posts && posts.length === 0)) return errorFallback;
+  if (!posts) return <LoadingPosts />;
+  return posts.map((post) => (
+    <a key={post.href} href={post.href} className="group block w-90 max-w-sm">
+      <Card className="min-h-90 max-h-90 h-full pt-0 overflow-hidden transition-all duration-200 hover:shadow-xl hover:-translate-y-2 hover:border-primary/50">
+        {post.image ? (
+          <img
+            src={post.image}
+            alt=""
+            className="aspect-video w-full object-cover brightness-80 group-hover:brightness-100 transition-all duration-200"
+          />
+        ) : (
+          <div className="aspect-video w-full bg-muted" />
+        )}
+        <CardHeader>
+          <CardTitle>{post.title}</CardTitle>
+        </CardHeader>
+        <CardFooter className="mt-auto text-muted-foreground">
+          <Calendar size={16} className="mr-2" />
+          {Number.isNaN(Date.parse(post.date))
+            ? null
+            : formatDate(new Date(post.date), locale)}
+        </CardFooter>
+      </Card>
+    </a>
+  ));
 }
